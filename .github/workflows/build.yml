@@ -1,0 +1,29 @@
+name: Arc integration
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libffi-dev
+      - name: Build and test development binary
+        run: make -j2 test
+      - name: Rebuild and test release binary
+        run: |
+          make -C Arc -B -j2 release
+          cp Arc/arc ./arc
+          sh packages.sh
+      - name: Import a GitHub library
+        run: |
+          ./arc get github.com/Vxiddev/Arc
+          printf '%s\n' 'IMPORT "github.com/Vxiddev/Arc/stdlib/math.arc"' 'print(abs(-42))' > main.arc
+          ./arc main.arc | tee result.txt
+          grep -Fx 42 result.txt
